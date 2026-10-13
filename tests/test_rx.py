@@ -1,5 +1,8 @@
+import socket
+import struct
+
 import numpy as np
-from csi.rx import frame_to_bytes, parse_frame, shape_lock
+from csi.rx import frame_to_bytes, parse_frame, shape_lock, sock_records
 
 def _rec(channel, nr, nc, nt, value):
     csi = np.full((nr, nc, nt), value, dtype=np.complex64)
@@ -28,3 +31,28 @@ def test_shape_lock_drops_minority():
     out = list(shape_lock(iter(frames), warmup=5))
     assert all(r["channel"] == 2437 for r in out)
     assert len(out) == 4
+
+def _read_pair(payload):
+    client, peer = socket.socketpair()
+    peer.sendall(payload)
+    peer.close()
+    try:
+        return list(sock_records(client, None, "test"))
+    finally:
+        client.close()
+
+def test_good_length_breaks_bad_length_streak():
+    frame = frame_to_bytes(_rec(2437, 1, 1, 4, 1j))
+    good = struct.pack(">H", len(frame)) + frame
+    bad = struct.pack(">H", 0)
+    recs = _read_pair(bad * 3 + good + bad * 3 + good)
+    assert len(recs) == 2
+    assert recs[0]["channel"] == 2437
+    assert recs[1]["channel"] == 2437
+
+def test_four_bad_lengths_in_a_row_stop_reader():
+    frame = frame_to_bytes(_rec(2437, 1, 1, 4, 1j))
+    good = struct.pack(">H", len(frame)) + frame
+    bad = struct.pack(">H", 4097)
+    recs = _read_pair(bad * 4 + good)
+    assert recs == []

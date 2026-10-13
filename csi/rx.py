@@ -115,6 +115,7 @@ def sock_records(conn, idle_timeout, label):
                 print(f"[!] {label}: too many corrupt lengths, dropping")
                 return
             continue
+        n_bad = 0
         try:
             frame = read_exact(conn, blen)
         except socket.timeout:
