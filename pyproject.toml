@@ -1,0 +1,22 @@
+[project]
+name = "csi-wifi"
+version = "0.1.0"
+description = "Atheros CSI motion and gesture demos"
+requires-python = ">=3.11"
+dependencies = ["numpy", "websockets"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+csi = "csi.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["csi*", "apps*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
