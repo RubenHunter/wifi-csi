@@ -5,3 +5,4 @@ data/
 .superpowers/
 *.npz
 *.dat
+*.egg-info/
