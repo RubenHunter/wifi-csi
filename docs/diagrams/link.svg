@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 320" role="img" aria-labelledby="title desc">
+  <title id="title">Working 2.4 GHz link</title>
+  <desc id="desc">TX, a wall, RX, and a person standing near the link. Channel 6, HT20. The working setup.</desc>
+  <rect width="720" height="320" fill="#f7f6f3"/>
+  <text x="36" y="36" font-family="sans-serif" font-size="16" fill="#1c1917">Working 2.4 GHz setup</text>
+  <line x1="148" y1="150" x2="548" y2="150" stroke="#1c1917" stroke-width="2"/>
+  <rect x="36" y="110" width="112" height="80" fill="#f7f6f3" stroke="#1c1917" stroke-width="2"/>
+  <text x="92" y="146" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#1c1917">TX</text>
+  <text x="92" y="168" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#1c1917">10.66.1.1</text>
+  <rect x="318" y="48" width="16" height="196" fill="#1c1917"/>
+  <text x="326" y="36" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#1c1917">wall</text>
+  <circle cx="460" cy="108" r="14" fill="none" stroke="#1c1917" stroke-width="2"/>
+  <line x1="460" y1="122" x2="460" y2="168" stroke="#1c1917" stroke-width="2"/>
+  <line x1="438" y1="142" x2="482" y2="142" stroke="#1c1917" stroke-width="2"/>
+  <line x1="460" y1="168" x2="446" y2="206" stroke="#1c1917" stroke-width="2"/>
+  <line x1="460" y1="168" x2="474" y2="206" stroke="#1c1917" stroke-width="2"/>
+  <text x="460" y="228" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#1c1917">person</text>
+  <rect x="548" y="110" width="112" height="80" fill="#f7f6f3" stroke="#1c1917" stroke-width="2"/>
+  <text x="604" y="146" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#1c1917">RX</text>
+  <text x="604" y="168" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#1c1917">10.66.1.2</text>
+  <text x="36" y="286" font-family="sans-serif" font-size="13" fill="#1c1917">CSI-LINK, channel 6, HT20. The link crosses the wall. The person stands near the link.</text>
+</svg>
