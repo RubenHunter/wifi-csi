@@ -58,6 +58,7 @@ else
 fi
 
 uci commit
+/etc/init.d/network reload
 wifi up
 if [ "$ROLE" = "tx" ]; then
   ifup wifi_link

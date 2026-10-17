@@ -59,8 +59,10 @@ def test_setup_script_takes_band_from_env():
     assert "ar9003_csi" in text
     assert "uci commit" in text
     assert "/etc/init.d/network restart" not in text
+    assert "/etc/init.d/network reload" in text
     commit = text.index("uci commit")
-    wifi = text.index("wifi up", commit)
+    reload = text.index("/etc/init.d/network reload", commit)
+    wifi = text.index("wifi up", reload)
     tail = text[wifi:]
     assert "ifup wifi_link" in tail
     assert "ifup wwan_txlink" in tail
