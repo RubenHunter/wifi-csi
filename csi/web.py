@@ -48,13 +48,14 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 class Host:
-    def __init__(self, static_dir, http_port, ws_port, band_name, experimental, shared_css):
+    def __init__(self, static_dir, http_port, ws_port, band_name, experimental, shared_css, on_message=None):
         self.static_dir = static_dir
         self.http_port = http_port
         self.ws_port = ws_port
         self.band_name = band_name
         self.experimental = experimental
         self.shared_css = shared_css
+        self.on_message = on_message
         self._clients = set()
         self._clients_lock = threading.Lock()
         self._latest = None
@@ -99,8 +100,9 @@ class Host:
         with self._clients_lock:
             self._clients.add(connection)
         try:
-            for _message in connection:
-                pass
+            for message in connection:
+                if self.on_message is not None:
+                    self.on_message(message)
         finally:
             with self._clients_lock:
                 self._clients.discard(connection)
