@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 data/
 .superpowers/
+docs/superpowers/
 *.npz
 *.dat
 *.egg-info/
