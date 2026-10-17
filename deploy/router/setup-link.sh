@@ -58,6 +58,9 @@ else
 fi
 
 uci commit
-/etc/init.d/network restart
-sleep 2
 wifi up
+if [ "$ROLE" = "tx" ]; then
+  ifup wifi_link
+else
+  ifup wwan_txlink
+fi
