@@ -24,6 +24,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "ws_path": WS_PATH,
                 "band": host.band_name,
                 "experimental": host.experimental,
+                "zone": host.zone,
             }).encode()
             self._send(200, "application/json", body)
             return
@@ -48,7 +49,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 class Host:
-    def __init__(self, static_dir, http_port, ws_port, band_name, experimental, shared_css, on_message=None):
+    def __init__(self, static_dir, http_port, ws_port, band_name, experimental, shared_css, on_message=None, zone=False):
         self.static_dir = static_dir
         self.http_port = http_port
         self.ws_port = ws_port
@@ -56,6 +57,7 @@ class Host:
         self.experimental = experimental
         self.shared_css = shared_css
         self.on_message = on_message
+        self.zone = bool(zone)
         self._clients = set()
         self._clients_lock = threading.Lock()
         self._latest = None

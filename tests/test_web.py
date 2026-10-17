@@ -16,5 +16,6 @@ def test_config_json(tmp_path):
         body = json.load(r)
     assert body["band"] == "24g"
     assert body["experimental"] is False
+    assert body["zone"] is False
     assert body["ws_path"] == "/ws"
     assert body["ws_port"] == host.ws_port

@@ -99,14 +99,17 @@ def main(argv=None):
     lock = threading.Lock()
 
     def on_message(message):
-        if _text(message) == "calibrate":
-            with lock:
+        text = _text(message)
+        with lock:
+            if text == "calibrate":
                 engine.start_calibration()
+            elif text in ("zone LEFT", "zone CENTER", "zone RIGHT"):
+                engine.start_zone_cal(text.split()[1])
 
     host = Host(
         ROOT / "web" / "gestures", HTTP_PORT, WS_PORT, args.band,
         bool(band["experimental"]), ROOT / "web" / "shared.css",
-        on_message=on_message)
+        on_message=on_message, zone=bool(band["zone"]))
     threading.Thread(target=host.start, daemon=True).start()
     host.wait_ready(5)
     ingest(args, band, host, engine, lock, mode)

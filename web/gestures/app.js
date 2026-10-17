@@ -16,7 +16,18 @@ const shieldEl = document.getElementById("hud-shield").firstElementChild;
 
 if (cfg.experimental) document.getElementById("flag").hidden = false;
 if (cfg.experimental && cfg.zone) {
-  document.getElementById("zones").hidden = false;
+  const slot = document.getElementById("zones");
+  for (const label of ["LEFT", "CENTER", "RIGHT"]) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = label;
+    btn.onclick = () => {
+      if (socket && socket.readyState === 1) socket.send(`zone ${label}`);
+    };
+    slot.append(btn);
+  }
+  slot.append(" experimental. left/right not proven.");
+  slot.hidden = false;
 }
 
 let ctx, W = 1, H = 1;
@@ -425,6 +436,7 @@ function onMsg(msg) {
 }
 
 function connect() {
+  seen = 0;
   socket = new WebSocket(url);
   socket.onclose = () => {
     blank();
