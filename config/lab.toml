@@ -1,0 +1,6 @@
+pc_ip = "192.168.1.100"
+rx_lan = "192.168.1.1"
+tx_mgmt = "10.66.1.1"
+psk = "csi-demo-123"
+hub_listen = 8090
+hub_tee = 8095

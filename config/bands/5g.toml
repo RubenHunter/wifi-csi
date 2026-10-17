@@ -1,0 +1,29 @@
+experimental = true
+ssid = "CSI-LINK-5G"
+channel = 36
+htmode = "HT40"
+link_tx = "10.66.5.1"
+link_rx = "10.66.5.2"
+mcs_family = "ht-mcs-5"
+mcs = 8
+tones = 114
+nr = 3
+nc = 2
+zone = true
+aoa = true
+# Radar cuts below sit inside the 11 Sep 2026 idle band (0.069-0.08).
+# Left on purpose. They are not a working demo threshold.
+
+[gesture]
+act_floor = 1e-3
+act_mult = 4.0
+act_max = 5.0e-2
+calib_act = 1.0e-2
+wave_act = 1.0e-1
+jump_motion = 0.85
+side_ang_deg = 8.0
+
+[radar]
+state_low = 0.06
+state_high = 0.085
+event_thr = 0.085
