@@ -1,0 +1,10 @@
+[Unit]
+Description=CSI gestures
+
+[Service]
+WorkingDirectory=@REPO@
+ExecStart=@PYTHON@ -m apps.gestures --band @BAND@
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

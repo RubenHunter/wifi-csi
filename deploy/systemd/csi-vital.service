@@ -1,0 +1,10 @@
+[Unit]
+Description=CSI vital
+
+[Service]
+WorkingDirectory=@REPO@
+ExecStart=@PYTHON@ -m apps.vital --band @BAND@
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

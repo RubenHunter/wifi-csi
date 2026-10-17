@@ -1,0 +1,10 @@
+[Unit]
+Description=CSI hub
+
+[Service]
+WorkingDirectory=@REPO@
+ExecStart=@PYTHON@ -m csi.hub
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
