@@ -1,8 +1,8 @@
 """Presence and a breath trace from one phase series.
 
-Each frame is collapsed to a single scalar, the mean of the sanitized
-phase. This is a single series, not per-tone. BPM was not validated on a
-live person.
+Each frame is one scalar, not per-tone. The scalar is the mean, across
+links, of unwrapped phase before mean removal, because the sanitized
+residual mean is ~0. BPM was not validated on a live person.
 """
 import argparse
 import threading
@@ -30,6 +30,16 @@ PUB_S = 0.1
 BREATH_LO = 0.1
 BREATH_HI = 0.5
 PRESENCE = 0.12
+
+
+def frame_scalar(csi):
+    ph = np.angle(np.asarray(csi))
+    nr, nc, _nt = ph.shape
+    acc = 0.0
+    for r in range(nr):
+        for c in range(nc):
+            acc += float(np.unwrap(ph[r, c]).mean())
+    return acc / (nr * nc)
 
 
 def _parser():
@@ -94,7 +104,7 @@ def ingest(args, band, host, mode):
         ph = sanitize(csi)
         now = time.monotonic()
         phase.append(ph)
-        scalars.append(float(ph.mean()))
+        scalars.append(frame_scalar(csi))
         times.append(now)
         host.note_frame()
         if now >= next_wave:
