@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSI radar</title>
+  <link rel="stylesheet" href="/shared.css">
+</head>
+<body>
+  <header>
+    <h1>CSI radar</h1>
+    <p id="flag" hidden>experimental</p>
+  </header>
+  <p id="word" class="word">no signal</p>
+  <p id="status" class="readout">no signal</p>
+  <div class="bench">
+    <div class="plot"><canvas id="radar"></canvas></div>
+    <div>
+      <dl>
+        <div><dt>motion</dt><dd id="motion" class="num">—</dd></div>
+        <div><dt>rate</dt><dd id="rate" class="num">—</dd></div>
+        <div><dt>rssi</dt><dd id="rssi" class="num">—</dd></div>
+        <div><dt>channel</dt><dd id="channel" class="num">—</dd></div>
+      </dl>
+      <ul id="links" class="links"></ul>
+    </div>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

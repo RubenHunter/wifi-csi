@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSI gestures</title>
+  <link rel="stylesheet" href="/shared.css">
+</head>
+<body>
+  <header>
+    <h1>CSI gestures</h1>
+    <p id="flag" hidden>experimental</p>
+  </header>
+  <p id="status" class="word">no signal</p>
+  <nav>
+    <button type="button" id="btn-pop" class="on">WAVE-POP</button>
+    <button type="button" id="btn-simon">SIMON</button>
+    <button type="button" id="btn-cal">calibrate</button>
+    <span id="zones" hidden></span>
+  </nav>
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="overlay">
+      <h2 id="ov-title">WAVE-POP</h2>
+      <p id="ov-sub">wave blasts. bend shields.</p>
+      <p id="scoreline" hidden><span id="score-num" class="num"></span> <span id="score-txt"></span></p>
+      <button type="button" id="start">start</button>
+    </div>
+    <p id="prompt" hidden></p>
+    <p id="feedback" hidden></p>
+  </div>
+  <div class="hud">
+    <p>score <span id="hud-score" class="num">0</span></p>
+    <p>time <span id="hud-time" class="num">30</span></p>
+    <p>shield <span id="hud-shield" class="track"><span></span></span></p>
+    <p>class <span id="r-class">—</span></p>
+    <p>rate <span id="r-fps" class="num">—</span></p>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
