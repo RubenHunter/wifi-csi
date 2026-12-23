@@ -3,7 +3,14 @@ import struct
 
 import numpy as np
 
-from csi.rx import frame_to_bytes, parse_frame, shape_lock, sock_records
+from csi.rx import (
+    frame_to_bytes,
+    pack_csi,
+    parse_frame,
+    shape_lock,
+    sock_records,
+    unpack_csi,
+)
 
 
 def _rec(channel, nr, nc, nt, value):
@@ -64,3 +71,18 @@ def test_four_bad_lengths_in_a_row_stop_reader():
     bad = struct.pack(">H", 4097)
     recs = _read_pair(bad * 4 + good)
     assert recs == []
+
+
+def test_every_iq_value_survives_a_round_trip():
+    rng = np.random.default_rng(0)
+    real, imag = rng.integers(-512, 512, (2, 3, 2, 114))
+    csi = (real + 1j * imag).astype(np.complex64)
+    csi[0, 0, :2] = [-512 + 511j, 511 - 512j]
+    raw = pack_csi(csi)
+    assert len(raw) == 1710
+    assert np.array_equal(unpack_csi(raw, nc=2, nr=3, num_tones=114), csi)
+
+
+def test_wire_order_is_imag_then_real_lowest_bit_first():
+    raw = ((5 & 0x3FF) | ((-3 & 0x3FF) << 10)).to_bytes(3, "little")
+    assert unpack_csi(raw, nc=1, nr=1, num_tones=1)[0, 0, 0] == -3 + 5j

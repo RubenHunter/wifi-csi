@@ -23,8 +23,8 @@ MAX_REPORT_LEN = 4096
 MAX_BAD_LENGTHS = 4
 
 IQ_BITS = 10
-IQ_MASK = (1 << IQ_BITS) - 1
-IQ_SIGN = 1 << (IQ_BITS - 1)
+# Bit values of a 10-bit two's complement number, lowest first.
+IQ_WEIGHTS = np.array([1 << b for b in range(IQ_BITS - 1)] + [-(1 << (IQ_BITS - 1))])
 
 CONNECT_TIMEOUT_S = 10
 RETRY_S = 2
@@ -35,41 +35,28 @@ class CorruptStreamError(Exception):
     """Too many illegal record lengths in a row."""
 
 
-def _signed(value):
-    """Sign-extend a 10-bit two's complement value."""
-    return value - (1 << IQ_BITS) if value >= IQ_SIGN else value
-
-
 def unpack_csi(raw, nc, nr, num_tones):
     """Unpack 10-bit I/Q per (subcarrier, tx, rx), LSB-first.
 
-    imag then real, sign-extended 10-bit two's complement.
+    imag then real, sign-extended 10-bit two's complement. Short input
+    reads as zeros past its end.
     """
-    bits = int.from_bytes(raw, "little")
-    csi = np.zeros((nr, nc, num_tones), dtype=np.complex64)
-    pos = 0
-    for k in range(num_tones):
-        for c in range(nc):
-            for r in range(nr):
-                imag = _signed((bits >> pos) & IQ_MASK)
-                real = _signed((bits >> (pos + IQ_BITS)) & IQ_MASK)
-                pos += 2 * IQ_BITS
-                csi[r, c, k] = complex(real, imag)
-    return csi
+    count = 2 * nr * nc * num_tones
+    bits = np.unpackbits(np.frombuffer(raw, dtype=np.uint8), bitorder="little")
+    missing = max(0, count * IQ_BITS - len(bits))
+    bits = np.pad(bits, (0, missing))[:count * IQ_BITS]
+    values = bits.reshape(count, IQ_BITS) @ IQ_WEIGHTS
+    imag, real = values.reshape(-1, 2).T
+    csi = (real + 1j * imag).astype(np.complex64)
+    return csi.reshape(num_tones, nc, nr).transpose(2, 1, 0)
 
 
 def pack_csi(csi):
     """Inverse of unpack_csi."""
-    nr, nc, num_tones = csi.shape
-    bits = pos = 0
-    for k in range(num_tones):
-        for c in range(nc):
-            for r in range(nr):
-                z = csi[r, c, k]
-                bits |= (int(z.imag) & IQ_MASK) << pos
-                bits |= (int(z.real) & IQ_MASK) << (pos + IQ_BITS)
-                pos += 2 * IQ_BITS
-    return bits.to_bytes((pos + 7) // 8, "little")
+    flat = csi.transpose(2, 1, 0).ravel()
+    values = np.stack([flat.imag, flat.real], axis=1).astype(np.int64).ravel()
+    bits = (values[:, None] >> np.arange(IQ_BITS)) & 1
+    return np.packbits(bits.astype(np.uint8), bitorder="little").tobytes()
 
 
 def parse_frame(buf, want=None):
