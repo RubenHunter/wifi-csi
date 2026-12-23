@@ -14,8 +14,8 @@ import numpy as np
 from apps import common
 from csi import ssh
 from csi.bands import load
+from csi.coherent import residual_for
 from csi.motion import index
-from csi.phase import sanitize
 
 CALIB_S = 15.0
 WIN = 1000
@@ -58,7 +58,7 @@ def set_led(router, on, led):
          f"echo {int(on)} > /sys/class/leds/{led}/brightness")
 
 
-def motion_samples(records):
+def motion_samples(records, residual_of):
     """Yield (time, motion, shape_changed) every SAMPLE_S."""
     window = deque(maxlen=WIN)
     shape = None
@@ -70,7 +70,10 @@ def motion_samples(records):
             window.clear()
             shape = csi.shape
             changed = True
-        window.append(sanitize(csi))
+        residual = residual_of(csi)
+        if residual is None:
+            continue
+        window.append(residual)
         now = time.monotonic()
         if now < next_sample:
             continue
@@ -79,12 +82,12 @@ def motion_samples(records):
         changed = False
 
 
-def run(records, router, led):
+def run(records, residual_of, router, led):
     calibration = []
     started = 0.0
     threshold = None
     led_on = None
-    for now, motion, shape_changed in motion_samples(records):
+    for now, motion, shape_changed in motion_samples(records, residual_of):
         if threshold is None:
             if shape_changed:
                 calibration.clear()
@@ -106,7 +109,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     band = load(args.band)
     router = args.router or band["lab"]["rx_lan"]
-    run(common.records(args, band), router, find_led(router))
+    run(common.records(args, band), residual_for(band), router, find_led(router))
 
 
 if __name__ == "__main__":

@@ -11,8 +11,8 @@ import numpy as np
 
 from apps import common
 from csi.bands import load
+from csi.coherent import residual_for
 from csi.motion import index
-from csi.phase import sanitize
 
 HTTP_PORT = 8084
 WS_PORT = 8085
@@ -26,7 +26,6 @@ BREATH_HI = 0.5
 BREATH_MIN_SAMPLES = 16
 BREATH_MIN_S = 2.0
 BREATH_MIN_FS = 2.0
-PRESENCE = 0.12
 
 
 def frame_scalar(csi):
@@ -53,7 +52,7 @@ def _breath(scalars, times):
     return float(freqs[peak] * 60.0), float(power[peak] / total), fs
 
 
-def ingest(records, host, mode):
+def ingest(records, band, host, mode):
     window = deque(maxlen=WIN)
     scalars = deque(maxlen=SCALAR_WIN)
     times = deque(maxlen=SCALAR_WIN)
@@ -61,17 +60,21 @@ def ingest(records, host, mode):
     shape = None
     next_pub = 0.0
     next_wave = 0.0
+    residual_of = residual_for(band)
     for rec in records:
         csi = rec["csi"]
         if shape != csi.shape:
             for series in (window, scalars, times, wave):
                 series.clear()
             shape = csi.shape
-        window.append(sanitize(csi))
+        host.note_frame()
+        residual = residual_of(csi)
+        if residual is None:
+            continue
+        window.append(residual)
         scalars.append(frame_scalar(csi))
         now = time.monotonic()
         times.append(now)
-        host.note_frame()
         if now >= next_wave:
             wave.append(scalars[-1])
             next_wave = now + WAVE_DT
@@ -81,7 +84,7 @@ def ingest(records, host, mode):
         motion = index(np.asarray(window))
         bpm, conf, fs = _breath(scalars, times)
         host.publish({
-            "presence": motion > PRESENCE,
+            "presence": motion > band["vital"]["presence"],
             "bpm": bpm,
             "breath_conf": conf,
             "motion": motion,
@@ -95,7 +98,7 @@ def main(argv=None):
     args = common.build_parser("apps.vital").parse_args(argv)
     band = load(args.band)
     host = common.start_host("vital", HTTP_PORT, WS_PORT, band)
-    ingest(common.records(args, band), host, common.mode(args))
+    ingest(common.records(args, band), band, host, common.mode(args))
 
 
 if __name__ == "__main__":

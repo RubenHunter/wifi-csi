@@ -30,14 +30,19 @@ Sim mode skips the hub and the routers. `csi up --sim` does not start `csi-hub`.
 ```mermaid
 flowchart LR
     parse --> lock[shape lock]
-    lock --> sanitize
+    lock -->|2.4 GHz| sanitize
+    lock -->|5 GHz| coherent
     sanitize --> motion
     sanitize --> gesture
+    coherent --> motion
+    coherent --> gesture
 ```
 
 1. `rx.parse_frame` unpacks the 25-byte header and the 10-bit imag/real pairs.
 2. Shape lock keeps the dominant `(channel, nr, nc, tones)` after 300 warmup frames. A shape change resets every window. It does not crash.
-3. `phase.sanitize` unwraps across tones and removes the slope and the mean, per link, per frame.
+3. The band file picks the phase residual with `phase`.
+   - `sanitize`, 2.4 GHz: unwraps across tones and removes the slope and the mean, per link, per frame.
+   - `coherent`, 5 GHz: undoes the HT40 rotation, compares with a slow reference of the room, and drops outlier frames. It never unwraps. See `docs/tuning.md`.
 4. `motion.index` is the mean temporal standard deviation over a rolling window.
 5. `gesture.tick` returns `still`, `wave`, or `bend`. Crouch and jump are both `bend`. `peak_f` is not a decision input.
 

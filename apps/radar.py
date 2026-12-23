@@ -6,8 +6,8 @@ import numpy as np
 
 from apps import common
 from csi.bands import load
+from csi.coherent import residual_for
 from csi.motion import index
-from csi.phase import sanitize
 
 HTTP_PORT = 8080
 WS_PORT = 8081
@@ -39,15 +39,19 @@ def ingest(records, band, host, mode):
     times = deque(maxlen=WIN)
     shape = None
     next_pub = 0.0
+    residual_of = residual_for(band)
     for rec in records:
         csi = rec["csi"]
         if shape != csi.shape:
             window.clear()
             shape = csi.shape
-        window.append(sanitize(csi))
+        residual = residual_of(csi)
         now = time.monotonic()
         times.append(now)
         host.note_frame()
+        if residual is None:
+            continue
+        window.append(residual)
         if now < next_pub:
             continue
         next_pub = now + PUB_S

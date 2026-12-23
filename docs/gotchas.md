@@ -30,4 +30,4 @@ SSH from the PC also needs `HostKeyAlgorithms +ssh-rsa`. User is `root`. The rou
 
 Only 2.4 GHz has worked live. 5 GHz false-triggers. The extra channel, the third antenna, HT40, and 114 tones are theoretical. Possible causes, not proven, are neighbors above or below, the laptop fan, and other nearby motion. It needs more research and testing. It is not a working demo.
 
-If you are still poking at it: auto rate yields zero CSI. The pin is `ht-mcs-5` 8. Do not remove it. Radar cuts stay at 0.06 / 0.085. Measured idle on 11 Sep 2026 was 0.069–0.08, inside those cuts, so a still person reads as motion. That is not a bug to "fix" in the docs or the file.
+If you are still poking at it: auto rate yields zero CSI. The pin is `ht-mcs-5` 8. Do not remove it. Radar cuts stay at 0.06 / 0.085. Idle used to sit inside them because the phase unwrap slipped. `csi/coherent.py` brings replayed idle under 0.06. That has not been confirmed live. See `docs/tuning.md`.

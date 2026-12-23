@@ -104,11 +104,16 @@ class SideTracker:
 
 
 class GestureEngine:
-    """Feed frames with add(). Call tick() about TICKS_PER_S times a second."""
+    """Feed frames with add(). Call tick() about TICKS_PER_S times a second.
+
+    residual turns one CSI frame into a phase residual, or None to drop it.
+    decimate averages that many residuals into one, which cuts the cost of
+    tick(). Activity stops at 30 Hz, far below the frame rate.
+    """
 
     def __init__(self, thr=None, win_s=3.0, fs_hint=1100, hold=3,
                  repeat_ticks=6, calib_s=8.0, enable_zone=False,
-                 enable_aoa=True):
+                 enable_aoa=True, residual=sanitize, decimate=1):
         self.t = DEFAULT_THRESHOLDS | (thr or {})
         self.hold = hold
         self.repeat_ticks = repeat_ticks
@@ -116,7 +121,11 @@ class GestureEngine:
         self.enable_zone = bool(enable_zone)
         self.enable_aoa = bool(enable_aoa)
 
-        maxlen = int(win_s * fs_hint)
+        self.residual = residual
+        self.decimate = decimate
+        self._block = []
+
+        maxlen = int(win_s * fs_hint / decimate)
         self.res = deque(maxlen=maxlen)
         self.times = deque(maxlen=maxlen)
         self.shape = None
@@ -158,7 +167,11 @@ class GestureEngine:
         """Feed one parsed CSI frame (nr, nc, tones)."""
         csi = np.asarray(csi)
         now = time.time() if t is None else t
+        residual = self.residual(csi)
+        if residual is None:
+            return
         if csi.shape != self.shape:
+            self._block.clear()
             self.res.clear()
             self.times.clear()
             self.shape = csi.shape
@@ -168,9 +181,12 @@ class GestureEngine:
         if self.enable_zone and self.zone is None and n_ant >= 2:
             self.zone = Zone(n_ant=n_ant)
         self._last_csi = csi
-        self.res.append(sanitize(csi))
-        self.times.append(now)
         self.side.add(csi, now)
+        self._block.append(residual)
+        if len(self._block) == self.decimate:
+            self.res.append(np.mean(self._block, axis=0))
+            self.times.append(now)
+            self._block.clear()
 
     def _fs(self):
         if len(self.times) < 2:

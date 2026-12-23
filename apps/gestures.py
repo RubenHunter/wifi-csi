@@ -5,6 +5,7 @@ from collections import deque
 
 from apps import common
 from csi.bands import load
+from csi.coherent import residual_for
 from csi.gesture import GestureEngine
 
 HTTP_PORT = 8082
@@ -64,7 +65,8 @@ def main(argv=None):
     args = common.build_parser("apps.gestures").parse_args(argv)
     band = load(args.band)
     engine = GestureEngine(
-        thr=band["gesture"], enable_zone=band["zone"], enable_aoa=band["aoa"])
+        thr=band["gesture"], enable_zone=band["zone"], enable_aoa=band["aoa"],
+        residual=residual_for(band), decimate=band["decimate"])
     lock = threading.Lock()
     host = common.start_host(
         "gestures", HTTP_PORT, WS_PORT, band,

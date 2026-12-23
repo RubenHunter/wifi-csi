@@ -11,6 +11,8 @@ nr = 2
 nc = 2
 zone = false
 aoa = false
+phase = "sanitize"
+decimate = 1
 
 [gesture]
 act_floor = 3e-4
@@ -23,3 +25,6 @@ wave_act = 3.0e-2
 state_low = 0.06
 state_high = 0.085
 event_thr = 0.085
+
+[vital]
+presence = 0.12

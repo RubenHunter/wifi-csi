@@ -36,6 +36,8 @@ The LED demo is not a unit. Run `python -m apps.led` when you want it.
 
 Not a quick-start. Only 2.4 GHz has worked live. 5 GHz false-triggers. The extra channel, the third antenna, HT40, and 114 tones are theoretical. Possible causes, not proven, are neighbors above or below, the laptop fan, and other nearby motion. It needs more research and testing.
 
+Replaying old captures found one real cause: the phase unwrap slipped on HT40. The 5 GHz band now uses a different phase residual. On those captures the false gestures are gone. It has not been tried on a live link. See [tuning](docs/tuning.md).
+
 `csi up --band 5g` prints a warning before it starts anything. That flag is not a working demo.
 
 ## Layout

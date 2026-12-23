@@ -11,19 +11,25 @@ nr = 3
 nc = 2
 zone = true
 aoa = true
-# Radar cuts below sit inside the 11 Sep 2026 idle band (0.069-0.08).
-# Left on purpose. They are not a working demo threshold.
+phase = "coherent"
+decimate = 4
+
+# Set from the 11 Sep 2026 captures replayed offline. See docs/tuning.md.
+# Not yet confirmed on a live link.
 
 [gesture]
-act_floor = 1e-3
+act_floor = 3e-4
 act_mult = 4.0
-act_max = 5.0e-2
-calib_act = 1.0e-2
-wave_act = 1.0e-1
-jump_motion = 0.85
+act_max = 6e-4
+calib_act = 3e-4
+wave_act = 6e-4
+jump_motion = 0.15
 side_ang_deg = 8.0
 
 [radar]
 state_low = 0.06
 state_high = 0.085
 event_thr = 0.085
+
+[vital]
+presence = 0.085
