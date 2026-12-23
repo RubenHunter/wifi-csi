@@ -1,5 +1,6 @@
 from csi.gesture import GestureEngine
 
+
 def test_classify_still_wave_bend_only():
     eng = GestureEngine(thr=dict(
         act_floor=1e-3, act_mult=4.0, act_max=5e-2,

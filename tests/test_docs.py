@@ -7,6 +7,7 @@ REQUIRED = [
     "more research",
 ]
 
+
 def test_readme_is_honest_about_5g():
     text = Path("README.md").read_text() + Path("docs/tuning.md").read_text()
     for phrase in REQUIRED:

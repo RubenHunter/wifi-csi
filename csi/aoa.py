@@ -19,43 +19,36 @@ class AoA:
     def __init__(self, d_lambda=0.5, n_ant=3, smooth=0.25, fs_hint=10.0):
         self.n_ant = n_ant
         self.d_lambda = d_lambda
-        self.cal_phi = None
-        self._cal_acc = None
-        self._cal_n = 0
-        self.angle = None
-        self.peak = 0.0
         self.alpha = min(1.0, 1.0 / max(fs_hint * smooth, 1e-6))
+        self.idle_phases = None
+        self.angle = None
+        self._cal_sum = np.zeros(n_ant - 1)
+        self._cal_n = 0
 
-    def _pair_phases(self, h):
-        x = h[0]
-        return np.array([np.angle(np.sum(h[k] * np.conj(x)))
+    def _pair_phases(self, csi):
+        h = np.asarray(csi, dtype=np.complex128)
+        return np.array([np.angle(np.sum(h[k] * np.conj(h[0])))
                          for k in range(1, self.n_ant)])
 
     def calibrate(self, csi):
-        h = np.asarray(csi, dtype=np.complex128)
-        p = self._pair_phases(h)
-        if self._cal_acc is None:
-            self._cal_acc = np.zeros_like(p)
-            self._cal_n = 0
-        self._cal_acc += p
+        self._cal_sum += self._pair_phases(csi)
         self._cal_n += 1
 
     def finish_calibration(self):
-        if self._cal_acc is not None and self._cal_n > 0:
-            self.cal_phi = self._cal_acc / self._cal_n
+        if self._cal_n > 0:
+            self.idle_phases = self._cal_sum / self._cal_n
 
     def update(self, csi):
-        if self.cal_phi is None:
+        """Smoothed angle in radians. 0 until calibrated."""
+        if self.idle_phases is None:
             return 0.0
-        h = np.asarray(csi, dtype=np.complex128)
-        p = np.asarray(self._pair_phases(h)) - self.cal_phi
-        ramp = np.unwrap(np.concatenate([[0.0], p]))
-        u = float(ramp[-1]) / (self.n_ant - 1)
-        s = np.clip(u / (2 * np.pi * self.d_lambda), -1.0, 1.0)
-        th = float(np.arcsin(s))
+        phases = self._pair_phases(csi) - self.idle_phases
+        ramp = np.unwrap(np.concatenate([[0.0], phases]))
+        per_element = float(ramp[-1]) / (self.n_ant - 1)
+        sine = np.clip(per_element / (2 * np.pi * self.d_lambda), -1.0, 1.0)
+        theta = float(np.arcsin(sine))
         if self.angle is None:
-            self.angle = th
+            self.angle = theta
         else:
-            self.angle += self.alpha * (th - self.angle)
-        self.peak = abs(s)
+            self.angle += self.alpha * (theta - self.angle)
         return self.angle

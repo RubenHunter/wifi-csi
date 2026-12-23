@@ -1,45 +1,25 @@
-const cfg = await fetch("/config.json").then((r) => r.json());
-const proto = location.protocol === "https:" ? "wss" : "ws";
-const url = `${proto}://${location.hostname}:${cfg.ws_port}${cfg.ws_path}`;
+import {
+  ACCENT, HAIRLINE, INK, byId, fitCanvas, loadConfig, openFeed, setText,
+} from "/shared.js";
 
-const INK = "#1c1917";
-const ACCENT = "#9a3412";
-const HAIR = "#e7e5e4";
 const LABELS = new Set(["still", "wave", "bend"]);
+const ZONES = ["LEFT", "CENTER", "RIGHT"];
+const POP_S = 30;
+const SHIELD_S = 1.6;
+const HIT_FLASH_S = 0.5;
+const TURN = Math.PI * 2;
 
-const canvas = document.getElementById("game");
-const status = document.getElementById("status");
-const overlay = document.getElementById("overlay");
-const promptEl = document.getElementById("prompt");
-const feedbackEl = document.getElementById("feedback");
-const shieldEl = document.getElementById("hud-shield").firstElementChild;
+const canvas = byId("game");
+const overlay = byId("overlay");
+const promptEl = byId("prompt");
+const feedbackEl = byId("feedback");
+const shieldEl = byId("hud-shield").firstElementChild;
 
-if (cfg.experimental) document.getElementById("flag").hidden = false;
-if (cfg.experimental && cfg.zone) {
-  const slot = document.getElementById("zones");
-  for (const label of ["LEFT", "CENTER", "RIGHT"]) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = label;
-    btn.onclick = () => {
-      if (socket && socket.readyState === 1) socket.send(`zone ${label}`);
-    };
-    slot.append(btn);
-  }
-  slot.append(" experimental. left/right not proven.");
-  slot.hidden = false;
-}
+const nowS = () => performance.now() / 1000;
 
 let ctx, W = 1, H = 1;
 function layout() {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const r = canvas.parentElement.getBoundingClientRect();
-  W = Math.max(1, r.width);
-  H = Math.max(1, r.height);
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
-  ctx = canvas.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ({ g: ctx, w: W, h: H } = fitCanvas(canvas));
 }
 new ResizeObserver(layout).observe(canvas.parentElement);
 layout();
@@ -64,14 +44,13 @@ function beep(freq, dur, type, vol) {
 let game = null;
 let mode = "pop";
 let seen = 0;
-let socket = null;
 
 function showOverlay(title, sub, startLabel, scoreTxt) {
-  document.getElementById("ov-title").textContent = title;
-  document.getElementById("ov-sub").textContent = sub;
-  document.getElementById("start").textContent = startLabel;
-  document.getElementById("scoreline").hidden = !scoreTxt;
-  document.getElementById("score-txt").textContent = scoreTxt || "";
+  setText("ov-title", title);
+  setText("ov-sub", sub);
+  setText("start", startLabel);
+  byId("scoreline").hidden = !scoreTxt;
+  setText("score-txt", scoreTxt || "");
   overlay.hidden = false;
   promptEl.hidden = true;
   feedbackEl.hidden = true;
@@ -80,10 +59,10 @@ function showOverlay(title, sub, startLabel, scoreTxt) {
 function switchMode(next) {
   mode = next;
   game = null;
-  document.getElementById("btn-pop").classList.toggle("on", next === "pop");
-  document.getElementById("btn-simon").classList.toggle("on", next === "simon");
-  document.getElementById("hud-score").textContent = "0";
-  document.getElementById("hud-time").textContent = next === "pop" ? "30" : "—";
+  byId("btn-pop").classList.toggle("on", next === "pop");
+  byId("btn-simon").classList.toggle("on", next === "simon");
+  setText("hud-score", "0");
+  setText("hud-time", next === "pop" ? String(POP_S) : "—");
   shieldEl.style.width = "0%";
   showOverlay(
     next === "pop" ? "WAVE-POP" : "SIMON",
@@ -92,20 +71,17 @@ function switchMode(next) {
   );
 }
 
-document.getElementById("btn-pop").onclick = () => switchMode("pop");
-document.getElementById("btn-simon").onclick = () => switchMode("simon");
-document.getElementById("start").onclick = () => {
+byId("btn-pop").onclick = () => switchMode("pop");
+byId("btn-simon").onclick = () => switchMode("simon");
+byId("start").onclick = () => {
   overlay.hidden = true;
   game = mode === "pop" ? new PopGame() : new SimonGame();
-};
-document.getElementById("btn-cal").onclick = () => {
-  if (socket && socket.readyState === 1) socket.send("calibrate");
 };
 
 class PopGame {
   constructor() {
     this.score = 0;
-    this.endAt = performance.now() / 1000 + 30;
+    this.endAt = nowS() + POP_S;
     this.meteors = [];
     this.spawnEvery = 0.9;
     this.spawnAt = 0;
@@ -118,10 +94,10 @@ class PopGame {
 
   onGesture(g) {
     if (this.over) return;
-    const now = performance.now() / 1000;
+    const now = nowS();
     if (g === "wave") this.blast(now);
     else if (g === "bend") {
-      this.shieldUntil = now + 1.6;
+      this.shieldUntil = now + SHIELD_S;
       beep(220, 0.25, "sine", 0.16);
     }
   }
@@ -136,7 +112,7 @@ class PopGame {
       if (Math.abs(m.x - this.x) < 95 && Math.abs(m.y - gy) < 120) {
         if (m.kind === "bomb") {
           this.score -= 15;
-          this.flashUntil = now + 0.5;
+          this.flashUntil = now + HIT_FLASH_S;
           beep(140, 0.35, "square", 0.18);
         } else {
           this.score += 10;
@@ -161,7 +137,7 @@ class PopGame {
     }
     if (now >= this.endAt) {
       this.over = true;
-      document.getElementById("score-num").textContent = String(this.score);
+      setText("score-num", String(this.score));
       shieldEl.style.width = "0%";
       showOverlay("time", "wave pops. a bomb in the blast subtracts.", "again", "score");
       return;
@@ -175,7 +151,7 @@ class PopGame {
         vy: H * (0.22 + Math.random() * 0.28),
         r: 13 + Math.random() * 14,
         kind: Math.random() < 0.28 ? "bomb" : "meteor",
-        wob: Math.random() * 6.28,
+        wob: Math.random() * TURN,
         dead: false,
       });
     }
@@ -189,7 +165,7 @@ class PopGame {
       if (m.y > gy - 6) {
         if (m.kind === "bomb" && !shielded) {
           this.score -= 20;
-          this.flashUntil = now + 0.5;
+          this.flashUntil = now + HIT_FLASH_S;
           beep(140, 0.35, "square", 0.18);
         }
         m.dead = true;
@@ -201,7 +177,7 @@ class PopGame {
 
   draw(now) {
     const gy = this.groundY();
-    ctx.strokeStyle = HAIR;
+    ctx.strokeStyle = HAIRLINE;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, gy);
@@ -228,7 +204,7 @@ class PopGame {
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * 6.28;
+          const a = (i / 8) * TURN;
           const rr = i % 2 ? m.r : m.r * 0.55;
           const px = m.x + Math.cos(a) * rr;
           const py = m.y + Math.sin(a) * rr;
@@ -240,7 +216,7 @@ class PopGame {
       } else {
         ctx.fillStyle = ACCENT;
         ctx.beginPath();
-        ctx.arc(m.x, m.y, m.r, 0, 6.28);
+        ctx.arc(m.x, m.y, m.r, 0, TURN);
         ctx.fill();
       }
     }
@@ -250,7 +226,7 @@ class PopGame {
       ctx.globalAlpha = 1 - u;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(f.x, f.y, 10 + 100 * u, 0, 6.28);
+      ctx.arc(f.x, f.y, 10 + 100 * u, 0, TURN);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
@@ -276,7 +252,7 @@ class SimonGame {
     this.best = 0;
     this.correct = 0;
     this.countdown = 3;
-    this.countAt = performance.now() / 1000;
+    this.countAt = nowS();
     this.over = false;
     this.window = 1.8;
     this.fb = "";
@@ -287,7 +263,7 @@ class SimonGame {
   onGesture(g) {
     if (this.over || this.phase !== "show") return;
     if (g !== "wave" && g !== "bend") return;
-    const now = performance.now() / 1000;
+    const now = nowS();
     if (g === this.seq[this.idx]) {
       this.streak += 1;
       this.best = Math.max(this.best, this.streak);
@@ -338,7 +314,7 @@ class SimonGame {
       this.idx += 1;
       if (this.idx >= this.seq.length) {
         this.over = true;
-        document.getElementById("score-num").textContent = String(this.score);
+        setText("score-num", String(this.score));
         promptEl.hidden = true;
         feedbackEl.hidden = true;
         showOverlay(
@@ -385,68 +361,62 @@ class SimonGame {
 }
 
 function paint(now) {
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, W, H);
-  if (game && !overlay.hidden) return;
-  if (game) game.draw(now);
+  layout();
+  if (game && overlay.hidden) game.draw(now);
 }
 
-let lastT = performance.now() / 1000;
+let lastT = nowS();
 function loop() {
-  const now = performance.now() / 1000;
+  const now = nowS();
   const dt = Math.min(0.05, now - lastT);
   lastT = now;
   if (game && !game.over) {
     game.tick(now, dt);
     if (game instanceof PopGame && !game.over) {
-      document.getElementById("hud-score").textContent = String(game.score);
-      document.getElementById("hud-time").textContent = String(Math.max(0, Math.ceil(game.endAt - now)));
-      shieldEl.style.width = `${Math.max(0, (game.shieldUntil - now) / 1.6) * 100}%`;
+      setText("hud-score", String(game.score));
+      setText("hud-time", String(Math.max(0, Math.ceil(game.endAt - now))));
+      shieldEl.style.width = `${Math.max(0, (game.shieldUntil - now) / SHIELD_S) * 100}%`;
     } else if (game instanceof SimonGame && !game.over) {
-      document.getElementById("hud-score").textContent = String(game.score);
-      document.getElementById("hud-time").textContent = game.countdown > 0
+      setText("hud-score", String(game.score));
+      setText("hud-time", game.countdown > 0
         ? String(game.countdown)
-        : `${game.idx + 1}/${game.seq.length}`;
+        : `${game.idx + 1}/${game.seq.length}`);
     }
   }
   paint(now);
   requestAnimationFrame(loop);
 }
 
-function blank() {
-  status.textContent = "no signal";
-  document.getElementById("r-class").textContent = "—";
-  document.getElementById("r-fps").textContent = "—";
-}
-
-function onMsg(msg) {
-  if (!msg || msg.stale === true || msg.state == null) {
-    blank();
-    return;
-  }
-  status.textContent = "live";
-  document.getElementById("r-class").textContent = LABELS.has(msg.state) ? msg.state : "still";
-  document.getElementById("r-fps").textContent = Number(msg.fps).toFixed(1);
-  if (!msg.events) return;
+function onMessage(msg) {
+  setText("status", msg ? "live" : "no signal");
+  setText("r-class", msg ? msg.state : "—");
+  setText("r-fps", msg ? msg.fps.toFixed(1) : "—");
+  if (!msg) return;
   for (const ev of msg.events) {
-    if (!ev || !(ev.n > seen)) continue;
+    if (ev.n <= seen) continue;
     seen = ev.n;
     if (LABELS.has(ev.gesture) && ev.gesture !== "still" && game) game.onGesture(ev.gesture);
   }
 }
 
-function connect() {
-  seen = 0;
-  socket = new WebSocket(url);
-  socket.onclose = () => {
-    blank();
-    setTimeout(connect, 900);
-  };
-  socket.onmessage = (ev) => {
-    try { onMsg(JSON.parse(ev.data)); } catch { return; }
-  };
+function showZones(send) {
+  const slot = byId("zones");
+  for (const label of ZONES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = label;
+    btn.onclick = () => send(`zone ${label}`);
+    slot.append(btn);
+  }
+  slot.append(" experimental. left/right not proven.");
+  slot.hidden = false;
 }
 
 switchMode("pop");
-connect();
 requestAnimationFrame(loop);
+
+const cfg = await loadConfig();
+// The server numbers events from 1 again after a restart.
+const send = openFeed(cfg, onMessage, () => { seen = 0; });
+byId("btn-cal").onclick = () => send("calibrate");
+if (cfg.experimental && cfg.zone) showZones(send);

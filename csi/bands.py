@@ -2,18 +2,23 @@
 import tomllib
 from pathlib import Path
 
+CONFIG_DIR = Path(__file__).resolve().parents[1] / "config"
+BAND_NAMES = ("24g", "5g")
+DEFAULT_BAND = "24g"
+
+
+def _read_toml(path: Path) -> dict:
+    with path.open("rb") as fh:
+        return tomllib.load(fh)
+
 
 def load(name: str, root: Path | None = None) -> dict:
-    if root is None:
-        root = Path(__file__).resolve().parents[1] / "config"
-    root = Path(root)
+    """Return the band table, with its name and the lab table added."""
+    root = CONFIG_DIR if root is None else Path(root)
     path = root / "bands" / f"{name}.toml"
     if not path.is_file():
         raise SystemExit(f"unknown band {name}: {path}")
-    with path.open("rb") as fh:
-        band = tomllib.load(fh)
-    with (root / "lab.toml").open("rb") as fh:
-        lab = tomllib.load(fh)
+    band = _read_toml(path)
     band["name"] = name
-    band["lab"] = lab
+    band["lab"] = _read_toml(root / "lab.toml")
     return band

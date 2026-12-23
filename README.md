@@ -38,4 +38,20 @@ Not a quick-start. Only 2.4 GHz has worked live. 5 GHz false-triggers. The extra
 
 `csi up --band 5g` prints a warning before it starts anything. That flag is not a working demo.
 
+## Layout
+
+- `csi/` is the library: parser, phase, motion, gestures, hub, web host, CLI.
+- `apps/` holds the demos. `apps/common.py` has the arguments, record source, and page host they share.
+- `web/` holds one directory per page, plus `shared.css` and `shared.js`.
+- `config/` has one file per band and the lab addresses.
+- `deploy/` has the router scripts and the user units.
+
+## Develop
+
+```
+.venv/bin/pip install -e '.[dev]'
+.venv/bin/pytest
+.venv/bin/ruff check .
+```
+
 Notes: [signal path](docs/signal-path.md), [hardware](docs/hardware.md), [running](docs/running.md), [tuning](docs/tuning.md), [gotchas](docs/gotchas.md).

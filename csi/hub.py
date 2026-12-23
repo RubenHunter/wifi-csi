@@ -1,20 +1,20 @@
 """Tee one router CSI stream to local downstream sockets."""
 import argparse
-import os
 import socket
-import struct
 import threading
 import time
+from pathlib import Path
 
-from csi.rx import read_exact
+from csi.rx import CorruptStreamError, read_reports
 
 IDLE_S = 5
-MAX_LEN = 4096
 STATUS_EVERY = 50
-STATUS_PATH = os.path.expanduser("~/.config/csi-wifi/hub.status")
+STATUS_PATH = Path.home() / ".config" / "csi-wifi" / "hub.status"
 
 
 class LockedSet:
+    """A set that is safe to change while another thread iterates it."""
+
     def __init__(self):
         self._items = set()
         self._lock = threading.Lock()
@@ -34,52 +34,38 @@ class LockedSet:
 
 
 def write_status(path, stats):
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    text = f"frames={stats['frames']} last={stats['last']}\n"
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    os.replace(tmp, path)
+    """Replace the status file atomically, so a reader never sees half of it."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(f"frames={stats['frames']} last={stats['last']}\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def _reports(conn):
+    """Reports until the router closes, stalls, errors, or sends garbage."""
+    try:
+        yield from read_reports(conn)
+    except (OSError, CorruptStreamError):
+        return
+
+
+def _send_all(downstreams, blob):
+    """Send blob to every downstream. Drop the ones that fail."""
+    for conn in downstreams:
+        try:
+            conn.sendall(blob)
+        except OSError:
+            downstreams.discard(conn)
+            conn.close()
 
 
 def forward(conn, downstreams, stats, status_path=None):
+    """Copy every report from conn to the downstreams until conn ends."""
     conn.settimeout(IDLE_S)
-    n_bad = 0
-    while True:
-        try:
-            hdr = read_exact(conn, 2)
-        except OSError:
-            return
-        if hdr is None:
-            return
-        (blen,) = struct.unpack(">H", hdr)
-        if blen == 0 or blen > MAX_LEN:
-            n_bad += 1
-            if n_bad >= 4:
-                return
-            continue
-        n_bad = 0
-        try:
-            frame = read_exact(conn, blen)
-        except OSError:
-            return
-        if frame is None:
-            return
-        blob = hdr + frame
-        dead = []
-        for ds in downstreams:
-            try:
-                ds.sendall(blob)
-            except OSError:
-                dead.append(ds)
-        for ds in dead:
-            downstreams.discard(ds)
-            try:
-                ds.close()
-            except OSError:
-                pass
+    for report in _reports(conn):
+        blob = len(report).to_bytes(2, "big") + report
+        _send_all(downstreams, blob)
         stats["frames"] += 1
         stats["bytes"] += len(blob)
         stats["last"] = time.time()
@@ -95,31 +81,30 @@ def _bind(port):
     return srv
 
 
+def _accept_into(tee, downstreams):
+    while True:
+        conn, _addr = tee.accept()
+        downstreams.add(conn)
+
+
 def serve(listen, downstream, status_path):
-    downs = LockedSet()
+    """Accept one router at a time and tee it. Never returns."""
+    downstreams = LockedSet()
     tee = _bind(downstream)
     router = _bind(listen)
-
-    def accept_down():
-        while True:
-            conn, _addr = tee.accept()
-            downs.add(conn)
-
-    threading.Thread(target=accept_down, daemon=True).start()
+    threading.Thread(target=_accept_into, args=(tee, downstreams), daemon=True).start()
     stats = {"frames": 0, "bytes": 0, "last": 0.0}
     while True:
         conn, _addr = router.accept()
-        try:
-            forward(conn, downs, stats, status_path=status_path)
-        finally:
+        with conn:
             try:
-                write_status(status_path, stats)
+                forward(conn, downstreams, stats, status_path=status_path)
             finally:
-                conn.close()
+                write_status(status_path, stats)
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(prog="csi.hub")
     p.add_argument("--listen", type=int, default=8090)
     p.add_argument("--downstream-port", type=int, default=8095)
     args = p.parse_args(argv)

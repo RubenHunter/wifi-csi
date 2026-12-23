@@ -7,15 +7,15 @@ def sanitize(csi):
 
     SpotFi-style: slope is SFO, mean is CFO. Residual length is nr*nc*nt.
     """
-    ph = np.angle(csi)
-    nr, nc, nt = ph.shape
-    out = np.empty_like(ph)
-    t = np.arange(nt, dtype=np.float64)
-    t2 = t - t.mean()
-    den = float(np.dot(t2, t2))
+    phase = np.angle(csi)
+    nr, nc, nt = phase.shape
+    out = np.empty_like(phase)
+    tone = np.arange(nt, dtype=np.float64)
+    tone -= tone.mean()
+    tone_power = float(np.dot(tone, tone))
     for r in range(nr):
         for c in range(nc):
-            u = np.unwrap(ph[r, c])
-            slope = np.dot(t2, u) / den
-            out[r, c] = u - slope * t2 - u.mean()
+            unwrapped = np.unwrap(phase[r, c])
+            slope = np.dot(tone, unwrapped) / tone_power
+            out[r, c] = unwrapped - slope * tone - unwrapped.mean()
     return out.ravel()

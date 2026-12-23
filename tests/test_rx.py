@@ -2,7 +2,9 @@ import socket
 import struct
 
 import numpy as np
+
 from csi.rx import frame_to_bytes, parse_frame, shape_lock, sock_records
+
 
 def _rec(channel, nr, nc, nt, value):
     csi = np.full((nr, nc, nt), value, dtype=np.complex64)
@@ -11,6 +13,7 @@ def _rec(channel, nr, nc, nt, value):
         num_tones=nt, nr=nr, nc=nc,
         rssi=40, rssi0=40, rssi1=38, rssi2=36,
         noise=30, phyerr=0, csi=csi, payload=b"hi")
+
 
 def test_round_trip_keeps_iq():
     rec = _rec(2437, 2, 2, 56, 3 + 4j)
@@ -21,16 +24,19 @@ def test_round_trip_keeps_iq():
     assert parsed["csi"][0, 0, 0] == 3 + 4j
     assert parsed["payload"] == b"hi"
 
+
 def test_negative_10bit():
     rec = _rec(2437, 1, 1, 4, -12 + 7j)
     parsed = parse_frame(frame_to_bytes(rec))
     assert parsed["csi"][0, 0, 0] == -12 + 7j
+
 
 def test_shape_lock_drops_minority():
     frames = [_rec(2437, 2, 2, 56, 1j)] * 4 + [_rec(5180, 3, 2, 114, 1j)]
     out = list(shape_lock(iter(frames), warmup=5))
     assert all(r["channel"] == 2437 for r in out)
     assert len(out) == 4
+
 
 def _read_pair(payload):
     client, peer = socket.socketpair()
@@ -41,6 +47,7 @@ def _read_pair(payload):
     finally:
         client.close()
 
+
 def test_good_length_breaks_bad_length_streak():
     frame = frame_to_bytes(_rec(2437, 1, 1, 4, 1j))
     good = struct.pack(">H", len(frame)) + frame
@@ -49,6 +56,7 @@ def test_good_length_breaks_bad_length_streak():
     assert len(recs) == 2
     assert recs[0]["channel"] == 2437
     assert recs[1]["channel"] == 2437
+
 
 def test_four_bad_lengths_in_a_row_stop_reader():
     frame = frame_to_bytes(_rec(2437, 1, 1, 4, 1j))

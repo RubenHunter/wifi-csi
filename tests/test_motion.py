@@ -1,6 +1,8 @@
 import numpy as np
-from csi.phase import sanitize
+
 from csi.motion import index
+from csi.phase import sanitize
+
 
 def test_sanitize_removes_slope_and_mean():
     nt = 56
@@ -10,6 +12,7 @@ def test_sanitize_removes_slope_and_mean():
     residual = sanitize(csi).reshape(1, 1, nt)
     assert abs(residual.mean()) < 1e-6
     assert residual.std() < 1e-6
+
 
 def test_motion_index_quiet_vs_moving():
     quiet = np.zeros((20, 8))
